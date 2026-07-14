@@ -732,60 +732,48 @@ task.spawn(function()
 
 
     local minimizeButton = Instance.new("TextButton")
-    minimizeButton.Size = UDim2.fromOffset(40,35)
-    minimizeButton.Position = UDim2.new(1,-55,0,12)
-    minimizeButton.BackgroundColor3 = Color3.fromRGB(255,255,255)
-    minimizeButton.BackgroundTransparency = 0.7
-    minimizeButton.Text = "−"
-    minimizeButton.TextColor3 = Color3.fromRGB(255,255,255)
+    minimizeButton.Size = UDim2.fromOffset(55,55)
+    minimizeButton.Position = UDim2.new(1,-65,0,10)
+    minimizeButton.BackgroundColor3 = Color3.fromRGB(35,25,55)
+    minimizeButton.BackgroundTransparency = 0.25
+    minimizeButton.Text = "✨"
+    minimizeButton.TextColor3 = Color3.fromRGB(255,220,255)
     minimizeButton.Font = Enum.Font.FredokaOne
     minimizeButton.TextSize = 22
-    minimizeButton.Parent = header
+    minimizeButton.TextScaled = true
 
 
     local minCorner = Instance.new("UICorner")
-    minCorner.CornerRadius = UDim.new(0,12)
+    minCorner.CornerRadius = UDim.new(1,0)
     minCorner.Parent = minimizeButton
 
 
-    minimizeButton.MouseButton1Click:Connect(function()
+    local minStroke = Instance.new("UIStroke")
+    minStroke.Color = Color3.fromRGB(255,150,240)
+    minStroke.Thickness = 2
+    minStroke.Transparency = 0.15
+    minStroke.Parent = minimizeButton
 
-    minimized = not minimized
 
-    if minimized then
+    local minGradient = Instance.new("UIGradient")
+    minGradient.Color = ColorSequence.new{
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255,170,230)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(160,100,255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(80,50,120))
+    }
+    minGradient.Rotation = 45
+    minGradient.Parent = minimizeButton
+    local minPadding = Instance.new("UIPadding")
+    minPadding.PaddingTop = UDim.new(0,2)
+    minPadding.PaddingBottom = UDim.new(0,2)
+    minPadding.PaddingLeft = UDim.new(0,2)
+    minPadding.PaddingRight = UDim.new(0,2)
+    minPadding.Parent = minimizeButton
 
-        mainFrame.BackgroundTransparency = 0.15
+    minimizeButton.Parent = header
 
-        minimizeButton.Text = "+"
 
-        for _,obj in pairs(mainFrame:GetDescendants()) do
-            if obj:IsA("GuiObject") 
-            and obj ~= minimizeButton
-            and obj ~= header then
-                obj.Visible = false
-            end
-        end
-
-        mainFrame.Size = UDim2.fromOffset(60,60)
-
-    else
-
-        minimizeButton.Text = "−"
-
-        for _,obj in pairs(mainFrame:GetDescendants()) do
-            if obj:IsA("GuiObject") then
-                obj.Visible = true
-            end
-        end
-
-        minimizeButton.Visible = true
-        header.Visible = true
-
-        mainFrame.Size = normalSize
-
-        end
-
-    end)
+    
 
 
     -- Content frames
@@ -1507,6 +1495,59 @@ task.spawn(function()
         else ageBtn.Text = ageBtn.Text:gsub('  [▲▼]', '') .. arrow end
     end)
 
+    minimizeButton.MouseButton1Click:Connect(function()
+
+    minimized = not minimized
+
+    if minimized then
+
+        titleLabel.Visible = false
+
+        minimizeButton.Text = "✨"
+
+        for _,obj in pairs(mainFrame:GetChildren()) do
+            if obj:IsA("GuiObject") and obj ~= header then
+                obj.Visible = false
+            end
+        end
+
+        mainFrame.Size = UDim2.fromOffset(70,70)
+
+    else
+
+        titleLabel.Visible = true
+
+        minimizeButton.Text = "−"
+
+        minimizeButton.Active = true
+
+        mainFrame.Size = normalSize
+
+        -- restore main UI
+        header.Visible = true
+        minimizeButton.Visible = true
+        tabFrame.Visible = true
+
+        -- restore the selected tab only
+        if trickContent and trickContent.Visible then
+            trickContent.Visible = true
+            petContent.Visible = false
+        else
+            petContent.Visible = true
+            if trickContent then
+                trickContent.Visible = false
+            end
+        end
+
+        -- close dropdowns
+        if ageDrop then
+            ageDrop.Visible = false
+        end
+
+    end
+
+    end)
+
    -- ────────────────────────────────────────
     --  PET WEAR SECTION
     -- ────────────────────────────────────────
@@ -1873,43 +1914,114 @@ task.spawn(function()
     local AnimationManager2 = require(game.ReplicatedStorage.Fsys).load('AnimationManager')
     local RouterClient = require(game.ReplicatedStorage.Fsys).load('RouterClient')
 
+    local currentTrickTrack = nil
+
     local function doTrick(animName)
+
         local entities = PetEntityManager.get_local_owned_pet_entities()
         if not entities or #entities == 0 then
-            game.StarterGui:SetCore('SendNotification', {Title='No Pet', Text='Equip a pet first!', Duration=3})
             return false
         end
+
         local entity = entities[#entities]
         local petModel = entity.base.pet_model
-        if not petModel then return false end
-        if not AnimationManager2.animations[animName] then
-            warn('[Tricks] Animation not found: ' .. tostring(animName))
+        if not petModel then
             return false
         end
-        local animator = (entity.shared_cache and entity.shared_cache.Animator)
-            or petModel:FindFirstChildWhichIsA('Animator', true)
+
+        local anim = AnimationManager2.animations[animName]
+        if not anim then
+            return false
+        end
+
+        local animator =
+            (entity.shared_cache and entity.shared_cache.Animator)
+            or petModel:FindFirstChildWhichIsA("Animator", true)
+
         if not animator then
-            local ac = petModel:FindFirstChildOfClass('AnimationController')
-            if not ac then
-                ac = Instance.new('AnimationController')
-                ac.Parent = petModel
-            end
-            animator = ac:FindFirstChildOfClass('Animator')
-            if not animator then
-                animator = Instance.new('Animator')
-                animator.Parent = ac
-            end
+            return false
         end
+
+
+        -- STOP PREVIOUS TRICK
+        if currentTrickTrack then
+            pcall(function()
+                currentTrickTrack:Stop(0.15)
+                currentTrickTrack:Destroy()
+            end)
+
+            currentTrickTrack = nil
+        end
+
+
+        -- STOP ANY OTHER PET ACTION ANIMATIONS
         for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
-            local n = track.Name:lower()
-            if n:find('trick') or n:find('rollover') or n:find('dance') or n:find('backflip') then
+            pcall(function()
                 track:Stop(0.1)
-            end
+            end)
         end
-        local track = animator:LoadAnimation(AnimationManager2.get_track(animName))
-        track:Play()
+
+
+        task.wait(0.1)
+
+
+        local newTrack = animator:LoadAnimation(
+            AnimationManager2.get_track(animName)
+        )
+
+        currentTrickTrack = newTrack
+
+        newTrack.Looped = true
+        newTrack:Play()
+
+
+        -- CLEANUP AFTER FINISH
+        newTrack.Stopped:Connect(function()
+            if currentTrickTrack == newTrack then
+                currentTrickTrack = nil
+            end
+        end)
+
+
         return true
     end
+
+    local player = game.Players.LocalPlayer
+
+    local function stopCurrentTrick()
+        if currentTrickTrack then
+            pcall(function()
+                currentTrickTrack:Stop(0.2)
+                currentTrickTrack:Destroy()
+            end)
+
+            currentTrickTrack = nil
+        end
+    end
+
+    local function setupWalkDetection(character)
+        local humanoid = character:WaitForChild("Humanoid")
+
+        humanoid.Running:Connect(function(speed)
+            if speed > 0.5 then
+                stopCurrentTrick()
+            end
+        end)
+
+        humanoid:GetPropertyChangedSignal("MoveDirection"):Connect(function()
+            if humanoid.MoveDirection.Magnitude > 0 then
+                stopCurrentTrick()
+            end
+        end)
+    end
+
+    if player.Character then
+        setupWalkDetection(player.Character)
+    end
+
+    player.CharacterAdded:Connect(function(character)
+        setupWalkDetection(character)
+    end)
 
     local function unlockAllTricksOnInterface()
         local entities = PetEntityManager.get_local_owned_pet_entities()
@@ -2037,8 +2149,18 @@ task.spawn(function()
         btn.MouseLeave:Connect(function()
             TweenService:Create(btn, TweenInfo.new(0.1), {BackgroundColor3=Color3.fromRGB(50,40,75)}):Play()
         end)
+        local trickCooldown = false
+                
         btn.MouseButton1Click:Connect(function()
+
+            if trickCooldown then
+                return
+            end
+
+            trickCooldown = true
+
             local ok = doTrick(animName)
+
             if ok then
                 game.StarterGui:SetCore('SendNotification', {
                     Title = '🎪 ' .. trickName,
@@ -2046,6 +2168,11 @@ task.spawn(function()
                     Duration = 2,
                 })
             end
+
+            task.delay(0.5, function()
+                trickCooldown = false
+            end)
+
         end)
     end
 

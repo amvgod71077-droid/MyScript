@@ -511,6 +511,7 @@ task.spawn(function()
             pets[item.unique].model = petModel
             if item.properties.neon or item.properties.mega_neon then
                 neonify(petModel, items[item.kind])
+				warn("Missing neon color:", neonPart, configuration)
             end
             equippedPet = item
             addPetWrapper({

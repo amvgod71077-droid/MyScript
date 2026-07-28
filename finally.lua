@@ -287,16 +287,31 @@ task.spawn(function()
     end
 
 
-    local function neonify(model, entry)
-        local petModel = model:FindFirstChild('PetModel')
-        if not petModel then return end
-        for neonPart, configuration in pairs(entry.neon_parts) do
-            local trueNeonPart =
-                petRigs.get(petModel).get_geo_part(petModel, neonPart)
-            trueNeonPart.Material = configuration.Material
-            trueNeonPart.Color = configuration.Color
-        end
-    end
+	local function neonify(model, entry)
+	    local petModel = model:FindFirstChild('PetModel')
+	    if not petModel then return end
+	
+	    if not entry.neon_parts then
+	        return
+	    end
+	
+	    for neonPart, configuration in pairs(entry.neon_parts) do
+	        local trueNeonPart = petRigs.get(petModel).get_geo_part(petModel, neonPart)
+	
+	        if trueNeonPart and configuration then
+	            if configuration.Material then
+	                trueNeonPart.Material = configuration.Material
+	            end
+	
+	            if configuration.Color and typeof(configuration.Color) == "Color3" then
+	                trueNeonPart.Color = configuration.Color
+	            else
+	                -- fallback neon color
+	                trueNeonPart.Color = Color3.fromRGB(255,255,255)
+	            end
+	        end
+	    end
+	end
 
     local function addPetWrapper(wrapper)
         updateData('pet_char_wrappers', function(petWrappers)
